@@ -9,9 +9,22 @@ settings, the controller support, and a native **Metal 4** GPU backend for the S
 available). No Vulkan or MoltenVK.
 
 **[Download the latest release](https://github.com/E5N97/Rayman-legends-iOS/releases/latest)**
-(`RaymanLegendsIOS-NGF.ipa`, version 0.24). The IPA contains **no game files**: you add your own copy of the game.
+(`RaymanLegendsIOS-NGF.ipa`, version 1.0). The IPA contains **no game files**: you add your own copy of the game.
 
 Fan project, not affiliated with or endorsed by Ubisoft or Microsoft.
+
+## New in 1.0
+
+- **Play Together: co-op with up to four players** through [Helix](https://github.com/E5N97/helix), nearby or
+  over Tailscale. The host runs the game and streams its picture (720p60, HEVC) and sound (AAC-ELD) to the
+  others, who play as players 2 to 4 with a controller, a keyboard or the touch controls. Guests don't run the
+  game themselves; they only show the host's picture (Fit, Fill or Stretch). The stream adapts its bitrate to
+  the connection, and the guest's sound buffer adapts to the network's jitter.
+- **On-screen touch controls** in Liquid Glass when no controller or keyboard is connected: a stick that appears
+  where your thumb lands, ✕ ○ □ △, R2 to run and the menu button.
+- **iPad**: hardware keyboards (Magic Keyboard) work, also in a Helix window; the game fills the screen by
+  default; the launcher is centred; a screenshot or a minimised window no longer squashes the picture into a
+  corner.
 
 ## Features
 
@@ -31,6 +44,11 @@ Fan project, not affiliated with or endorsed by Ubisoft or Microsoft.
   screen shows a Backbone One, or a DualSense when one is connected.
 - **Liquid Glass launcher** with your box art: Play, import the game from a folder, a ZIP or the disc image
   (checked before it is used), export and import saves.
+- **Play Together** (with Helix): up to four players, nearby or over Tailscale, the host's game streamed to the
+  others.
+- **Touch controls** when no controller or keyboard is connected.
+- **Keyboard**: WASD or the arrows move, Space/K jump (✕), L/Backspace (○), J attack (□), I (△), E/U run (R2),
+  Q (L2), Return pause or join, Tab back.
 - **Settings panel** over the game: **L3 + R3**, a three-finger tap, or **Cmd+S**. Widescreen, screen fit,
   picture quality, overheat protection and renderer; the frame rate and temperature; the controller. The game
   pauses while it is open.
@@ -81,6 +99,7 @@ The game's recompiled code is generated from your own `default.xex`, so it isn't
 git clone --recursive https://github.com/E5N97/Rayman-legends-iOS.git
 cd Rayman-legends-iOS
 git -C rexglue-sdk apply ../patches/rexglue-sdk-ios.patch
+git -C rexglue-sdk/thirdparty/sdl3 apply ../../../patches/sdl3-ios.patch
 ```
 
 1. Extract the game next to the project: `python3 tools/extract_xiso.py <game.iso> game`.
@@ -101,7 +120,9 @@ cover (also made into the app icon). The pause menu Help screen's controllers ar
 line drawing `art/dualsense_glyph_source.jpg`)
 over the game's own atlas, and `tools/x360tex.py` encodes them.
 
-`docs/metal-backend.md` describes the Metal backend.
+`docs/metal-backend.md` describes the Metal backend. Play Together is in `legends/ios/ios_play.mm` (the stream),
+`legends/ios/ios_touch.mm` (the touch controls) and `legends/src/play_input.h` (guests as players 2 to 4);
+`legends/ios/HelixPlayTogether.h` is Helix's API, looked up at run time, so the app runs the same without Helix.
 
 ## Credits
 

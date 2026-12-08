@@ -32,7 +32,8 @@ set_target_properties(rayman_legends PROPERTIES
 
 # The launcher (cover art, game check and import), before the game's window, and
 # the settings panel over the game (ios_overlay.mm).
-set(_rl_ios_sources "${RL_IOS_DIR}/ios_launcher.mm" "${RL_IOS_DIR}/ios_game.mm" "${RL_IOS_DIR}/ios_overlay.mm")
+set(_rl_ios_sources "${RL_IOS_DIR}/ios_launcher.mm" "${RL_IOS_DIR}/ios_game.mm" "${RL_IOS_DIR}/ios_overlay.mm"
+    "${RL_IOS_DIR}/ios_play.mm" "${RL_IOS_DIR}/ios_touch.mm")
 target_sources(rayman_legends PRIVATE ${_rl_ios_sources} "${RL_IOS_DIR}/third_party/miniz/miniz.c")
 target_include_directories(rayman_legends PRIVATE "${RL_IOS_DIR}" "${RL_IOS_DIR}/third_party/miniz")
 set_source_files_properties(${_rl_ios_sources} PROPERTIES COMPILE_OPTIONS "-fobjc-arc"
@@ -42,7 +43,8 @@ set_source_files_properties("${RL_IOS_DIR}/third_party/miniz/miniz.c" PROPERTIES
 target_link_libraries(rayman_legends PRIVATE
     "-framework UIKit" "-framework Foundation" "-framework GameController"
     "-framework Metal" "-framework QuartzCore" "-framework AVFoundation"
-    "-framework CoreHaptics" "-framework UniformTypeIdentifiers")
+    "-framework CoreHaptics" "-framework UniformTypeIdentifiers" "-framework VideoToolbox"
+    "-framework CoreMedia" "-framework CoreVideo" "-framework AudioToolbox")
 
 # The app's dynamic libraries go in Frameworks/: the runtime (linked, found by
 # the @rpath above) and the Xenos GPU plugin (loaded at run time from

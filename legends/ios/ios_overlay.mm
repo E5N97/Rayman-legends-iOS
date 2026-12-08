@@ -6,6 +6,7 @@
 // called on the GPU emulation thread once per frame: it counts them for the performance readout, and while the panel
 // is open it holds the GPU thread there, which stops the game within a frame (paused).
 #include "ios_overlay.h"
+#include "ios_touch.h"
 
 #include "ios_launcher.h"
 
@@ -95,7 +96,8 @@ std::condition_variable g_frames_resume;
 // app's GPU work there: VK_ERROR_DEVICE_LOST, "Insufficient Permission").
 bool g_paused_panel = false;
 bool g_paused_background = false;
-bool paused() { return g_paused_panel || g_paused_background; }
+bool g_paused_play = false;  // watching another player's game (Play Together, ios_play.mm)
+bool paused() { return g_paused_panel || g_paused_background || g_paused_play; }
 uint64_t g_window_start = 0;    // mach time the current one-second window began
 uint64_t g_last_frame = 0;
 uint32_t g_window_frames = 0;
@@ -311,6 +313,57 @@ UIView *metal_view(UIView *v) {
     return nil;
 }
 
+}  // namespace
+
+// Keeps the game's Metal view the size of its window. After the window is minimised (iPadOS windows) or laid
+// out around a screenshot, SDL can leave that view at the smaller size it had meanwhile: the game then fills only
+// that rectangle, squashed into a corner. This sits behind it in the same superview, resized with it, and puts
+// the Metal view back to the whole of it (SDL then resizes the drawables, and the game follows).
+@interface RLFillWatcher : UIView
+@property(nonatomic, weak) UIView *target;
+@end
+@implementation RLFillWatcher
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    UIView *target = self.target, *parent = target.superview;
+    if (target && parent && !CGRectEqualToRect(target.frame, parent.bounds)) {
+        target.frame = parent.bounds;
+        [target setNeedsLayout];
+    }
+}
+@end
+
+namespace {
+
+__weak UIView *g_game_view;
+
+// Also checked from the panel's input poll (30 a second): SDL can set the view's frame without its parent changing.
+void refill_game_view() {
+    UIView *view = g_game_view, *parent = view.superview;
+    if (view && parent && !CGRectEqualToRect(view.frame, parent.bounds)) {
+        view.frame = parent.bounds;
+        [view setNeedsLayout];
+    }
+}
+
+void keep_game_view_filled(UIWindow *window) {
+    UIView *view = metal_view(window);
+    g_game_view = view;
+    UIView *parent = view.superview;
+    if (!parent)
+        return;
+    for (UIView *v in parent.subviews)
+        if ([v isKindOfClass:RLFillWatcher.class])
+            return;
+    view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    RLFillWatcher *watcher = [[RLFillWatcher alloc] initWithFrame:parent.bounds];
+    watcher.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    watcher.userInteractionEnabled = NO;
+    watcher.backgroundColor = UIColor.clearColor;
+    watcher.target = view;
+    [parent insertSubview:watcher atIndex:0];
+}
+
 // The output resolution: how far MetalFX upscales the game's picture (the rest is a bilinear stretch). The
 // drawable itself stays at the display's resolution: the Metal HUD and the system draw into it at the size they
 // expect (a smaller drawable shrank and squashed the HUD).
@@ -492,7 +545,7 @@ NSString *thermal_text(NSProcessInfoThermalState s) {
 @property(nonatomic) UISwitch *pillSwitch;
 @property(nonatomic) UIVisualEffectView *pill;
 @property(nonatomic) UILabel *pillLabel;
-@property(nonatomic) NSTimer *poll, *stats;
+@property(nonatomic) NSTimer *poll, *stats, *keys;
 @property(nonatomic) BOOL comboHeld, shortcutHeld;
 @property(nonatomic) BOOL open;
 @end
@@ -503,10 +556,15 @@ NSString *thermal_text(NSProcessInfoThermalState s) {
     if (!(self = [super init]))
         return nil;
     _window = window;
-    [defaults() registerDefaults:@{@"ios.showFps" : @NO, @"ios.picture" : @1, @"ios.widescreen" : @YES,
+    // An iPad's screen is squarer than any width the game's post effects take (multiples of 240 at 720 lines: 4:3
+    // there), so Fill is its default: the whole screen, about 4% of the top and bottom cut off. Zoom on a phone.
+    const bool pad = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad;
+    [defaults() registerDefaults:@{@"ios.showFps" : @NO, @"ios.picture" : pad ? @2 : @1, @"ios.widescreen" : @YES,
                                    @"ios.renderer" : kDefaultRenderer, @"ios.overheat" : @NO}];
     apply_picture_fit((int)[defaults() integerForKey:@"ios.picture"]);
     apply_output_rows(window);
+    keep_game_view_filled(window);
+    rl_touch_attach_game((__bridge void *)window);  // on-screen controls while no controller or keyboard
     apply_metalfx();
     [self buildPanel];
     [self buildPill];
@@ -1014,6 +1072,44 @@ NSString *thermal_text(NSProcessInfoThermalState s) {
     // Controllers and the keyboard are polled, not observed: SDL owns their change handlers.
     self.poll = [NSTimer timerWithTimeInterval:1.0 / 30 target:self selector:@selector(pollInputs:) userInfo:nil repeats:YES];
     [NSRunLoop.mainRunLoop addTimer:self.poll forMode:NSRunLoopCommonModes];
+    self.keys = [NSTimer timerWithTimeInterval:1.0 / 120 target:self selector:@selector(syncKeys:) userInfo:nil repeats:YES];
+    [NSRunLoop.mainRunLoop addTimer:self.keys forMode:NSRunLoopCommonModes];
+}
+
+// The keyboard, whoever holds its change handler. GCKeyboard has one handler for the whole process, and under Helix
+// the game shares the process with Helix, whose own keyboard navigation takes that handler (an iPad's Magic Keyboard
+// then reaches Helix and never the game). So the keys are also read here, and any press SDL didn't get through its
+// handler is sent to the game as SDL would have.
+- (void)syncKeys:(NSTimer *)t {
+    static bool ours[256];  // a press this sent that is still down
+    GCKeyboardInput *k = GCKeyboard.coalescedKeyboard.keyboardInput;
+    if (!k)
+        return;
+    const bool *sdl = SDL_GetKeyboardState(nullptr);
+    SDL_WindowID window_id = 0;
+    for (int code = 4; code < 232; ++code) {
+        if (code == 0x66)
+            code = 0xE0;  // to the modifiers: nothing the game binds lies between
+        GCControllerButtonInput *button = [k buttonForKeyCode:GCKeyCode(code)];
+        const bool down = button.isPressed;
+        const bool event = down ? !ours[code] && !sdl[code] : ours[code];
+        if (!event)
+            continue;
+        if (!window_id) {
+            int count = 0;
+            SDL_Window **windows = SDL_GetWindows(&count);
+            window_id = windows && count ? SDL_GetWindowID(windows[0]) : 0;
+            SDL_free(windows);
+        }
+        SDL_Event e{};
+        e.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+        e.key.windowID = window_id;
+        e.key.scancode = SDL_Scancode(code);
+        e.key.key = SDL_GetKeyFromScancode(SDL_Scancode(code), SDL_KMOD_NONE, false);
+        e.key.down = down;
+        SDL_PushEvent(&e);
+        ours[code] = down;
+    }
 }
 
 - (void)tapped3:(UITapGestureRecognizer *)g {
@@ -1027,6 +1123,7 @@ NSString *thermal_text(NSProcessInfoThermalState s) {
 }
 
 - (void)pollInputs:(NSTimer *)t {
+    refill_game_view();
     // L3+R3 on any controller: an edge, so holding both toggles once.
     BOOL combo = NO;
     for (GCController *c in GCController.controllers) {
@@ -1042,6 +1139,9 @@ NSString *thermal_text(NSProcessInfoThermalState s) {
         const BOOL cmd = [k buttonForKeyCode:GCKeyCodeLeftGUI].isPressed || [k buttonForKeyCode:GCKeyCodeRightGUI].isPressed;
         shortcut = cmd && [k buttonForKeyCode:GCKeyCodeKeyS].isPressed;
     }
+    // Also as SDL saw the keys (in a Helix window they come as key presses, not through GameController).
+    if (const bool *keys = SDL_GetKeyboardState(nullptr))
+        shortcut = shortcut || ((keys[SDL_SCANCODE_LGUI] || keys[SDL_SCANCODE_RGUI]) && keys[SDL_SCANCODE_S]);
     if (shortcut && !self.shortcutHeld)
         [self toggle];
     self.shortcutHeld = shortcut;
@@ -1165,5 +1265,7 @@ void rl_ios_overlay_start(void) {
                   set_paused(&g_paused_background, false);
                 }];
 }
+
+void rl_ios_overlay_hold(bool hold) { set_paused(&g_paused_play, hold); }
 
 void rl_bubble_attach(void *uiwindow) { [[RLBubble shared] attach:(__bridge UIWindow *)uiwindow]; }

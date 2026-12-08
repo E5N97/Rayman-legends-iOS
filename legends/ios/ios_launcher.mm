@@ -11,6 +11,7 @@
 // replaces it when Play is pressed.
 #include "ios_game.h"
 #include "ios_launcher.h"
+#include "ios_play.h"
 #include "ios_overlay.h"
 
 #import <GameController/GameController.h>
@@ -607,7 +608,7 @@ int rl_pad_family(void) {
         [shadeView.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
 
         // the cover: on the left, most of the height, in the art's own shape (the box art is portrait)
-        [artShadow.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:36],
+        [artShadow.leadingAnchor constraintGreaterThanOrEqualToAnchor:safe.leadingAnchor constant:36],
         [artShadow.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor],
         [artShadow.heightAnchor constraintEqualToAnchor:safe.heightAnchor multiplier:0.8],
         [artShadow.widthAnchor constraintEqualToAnchor:artShadow.heightAnchor
@@ -626,6 +627,20 @@ int rl_pad_family(void) {
         [column.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor],
         [column.topAnchor constraintGreaterThanOrEqualToAnchor:safe.topAnchor constant:12],
         [column.bottomAnchor constraintLessThanOrEqualToAnchor:safe.bottomAnchor constant:-12],
+    ]];
+    // The cover and the column centred together where there's room (an iPad's squarer screen left them at the
+    // left with an empty band on the right); on a phone the 36-point margin holds them where they were.
+    UILayoutGuide *group = [UILayoutGuide new];
+    [self addLayoutGuide:group];
+    NSLayoutConstraint *centred = [group.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor];
+    centred.priority = UILayoutPriorityDefaultHigh - 1;
+    NSLayoutConstraint *hug = [artShadow.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:36];
+    hug.priority = UILayoutPriorityDefaultLow;
+    [NSLayoutConstraint activateConstraints:@[
+        [group.leadingAnchor constraintEqualToAnchor:artShadow.leadingAnchor],
+        [group.trailingAnchor constraintEqualToAnchor:column.trailingAnchor],
+        centred,
+        hug,
     ]];
     NSLayoutConstraint *wide = [column.widthAnchor constraintEqualToConstant:380];
     wide.priority = UILayoutPriorityDefaultHigh;
@@ -1022,6 +1037,13 @@ std::string rl_ios_run_launcher(const std::string &documents, const std::string 
                 r = CFRunLoopRunInMode((CFStringRef)UITrackingRunLoopMode, 0.000002, true);
             while (r == kCFRunLoopRunHandledSource);
             [NSThread sleepForTimeInterval:1.0 / 120.0];
+            // Joining someone's Play Together (Helix opened the app to join, or its bar): their game, not this one.
+            if (rl_play_guest_waiting()) {
+                window.hidden = YES;
+                rl_play_run_viewer();
+                [window makeKeyAndVisible];
+                continue;
+            }
             if (!controller.presentedViewController)
                 pads.poll(model);
             if (model.dirty())

@@ -1,0 +1,46 @@
+diff --git a/src/video/uikit/SDL_uikitview.m b/src/video/uikit/SDL_uikitview.m
+index d05a14a1c..3dc1b8187 100644
+--- a/src/video/uikit/SDL_uikitview.m
++++ b/src/video/uikit/SDL_uikitview.m
+@@ -558,9 +558,12 @@ - (SDL_Scancode)scancodeFromPress:(UIPress *)press
+ 
+ - (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event
+ {
+-    if (!SDL_HasKeyboard()) {
+-        for (UIPress *press in presses) {
+-            SDL_Scancode scancode = [self scancodeFromPress:press];
++    // Also with a GameController keyboard: a process that isn't frontmost (a game in a LiveContainer/Helix window, an
++    // app extension) has GCKeyboard but gets no key changes from it, only these. A key GameController already
++    // pressed isn't pressed again.
++    for (UIPress *press in presses) {
++        SDL_Scancode scancode = [self scancodeFromPress:press];
++        if (!SDL_HasKeyboard() || (scancode != SDL_SCANCODE_UNKNOWN && !SDL_GetKeyboardState(NULL)[scancode])) {
+             SDL_SendKeyboardKey(UIKit_GetEventTimestamp([event timestamp]), SDL_GLOBAL_KEYBOARD_ID, 0, scancode, true);
+         }
+     }
+@@ -571,9 +574,9 @@ - (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)eve
+ 
+ - (void)pressesEnded:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event
+ {
+-    if (!SDL_HasKeyboard()) {
+-        for (UIPress *press in presses) {
+-            SDL_Scancode scancode = [self scancodeFromPress:press];
++    for (UIPress *press in presses) {
++        SDL_Scancode scancode = [self scancodeFromPress:press];
++        if (!SDL_HasKeyboard() || (scancode != SDL_SCANCODE_UNKNOWN && SDL_GetKeyboardState(NULL)[scancode])) {
+             SDL_SendKeyboardKey(UIKit_GetEventTimestamp([event timestamp]), SDL_GLOBAL_KEYBOARD_ID, 0, scancode, false);
+         }
+     }
+@@ -584,9 +587,9 @@ - (void)pressesEnded:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)eve
+ 
+ - (void)pressesCancelled:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event
+ {
+-    if (!SDL_HasKeyboard()) {
+-        for (UIPress *press in presses) {
+-            SDL_Scancode scancode = [self scancodeFromPress:press];
++    for (UIPress *press in presses) {
++        SDL_Scancode scancode = [self scancodeFromPress:press];
++        if (!SDL_HasKeyboard() || (scancode != SDL_SCANCODE_UNKNOWN && SDL_GetKeyboardState(NULL)[scancode])) {
+             SDL_SendKeyboardKey(UIKit_GetEventTimestamp([event timestamp]), SDL_GLOBAL_KEYBOARD_ID, 0, scancode, false);
+         }
+     }

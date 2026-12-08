@@ -24,6 +24,8 @@
 #if REX_PLATFORM_IOS
 #include "ios_launcher.h"
 #include "ios_overlay.h"
+#include "ios_play.h"
+#include "play_input.h"
 #endif
 
 #if REX_PLATFORM_IOS
@@ -74,6 +76,8 @@ class RaymanLegendsApp : public rex::ReXApp {
     const std::filesystem::path documents = home / "Documents";
     const std::filesystem::path bundled =
         rex::filesystem::GetExecutableFolder() / "game";
+    // Play Together (Helix): before the launcher, which hands a guest over to the viewer.
+    rl_play_init();
     if (paths.game_data_root.empty()) {
       // The launcher: finds, checks or imports the game, until the player presses Play.
       paths.game_data_root =
@@ -85,7 +89,8 @@ class RaymanLegendsApp : public rex::ReXApp {
     // 1080p; MetalFX scales it to the screen).
     // The game at the screen's own shape: more of each level, nothing stretched or cut off.
     // (In the game's 720p mode.)
-    if (const double aspect = rl_ios_widescreen_aspect()) {
+    // Hosting Play Together: the game's own 16:9 (see rl_play_hosting_at_launch).
+    if (const double aspect = rl_play_hosting_at_launch() ? 0.0 : rl_ios_widescreen_aspect()) {
       const RlRenderSize size = RlRenderSizeForAspect(aspect);
       if (size.width) {
         RlSetRenderSize(size);
@@ -152,6 +157,10 @@ class RaymanLegendsApp : public rex::ReXApp {
     if (config.gpu_plugin.empty()) {
       config.gpu_plugin = "xenos";
     }
+#if REX_PLATFORM_IOS
+    // Play Together's guests play as players 2 to 4.
+    config.input_factory = RlCreatePlayInputSystem;
+#endif
     // The game's screen-space passes (post effects, D3D clears) draw unclipped with D3D9's 8192
     // scissor: without running their vertex shaders on the CPU, every one of them is assumed to
     // cover the EDRAM to the end, and render target ownership transfers copy all of it around
@@ -203,7 +212,13 @@ class RaymanLegendsApp : public rex::ReXApp {
   }
 
   // Development: scripted key presses (RL_INPUT_SCRIPT), once the game runs.
-  void OnPostSetup() override { RlStartInputScript(); }
+  void OnPostSetup() override {
+    RlStartInputScript();
+#if REX_PLATFORM_IOS
+    // Play Together: the game's picture and sound for guests that join.
+    rl_play_host_attach();
+#endif
+  }
 
   // Override virtual hooks for customization:
   // void OnPostInitLogging() override {}
