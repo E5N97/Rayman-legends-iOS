@@ -6,6 +6,10 @@
 // open the game is held at its next frame (paused). Call once, before the game starts.
 void rl_ios_overlay_start(void);
 
+// Holds the game at its next frame (true) or lets it go on (false): while this device watches another player's game
+// in Play Together.
+void rl_ios_overlay_hold(bool hold);
+
 // The Help screen's controller art: "dualsense" with a DualSense connected, "backbone" otherwise.
 const char *rl_ios_help_pad(void);
 

@@ -36,6 +36,10 @@
     <key>GCSupportedGameControllers</key>
     <array><dict><key>ProfileName</key><string>ExtendedGamepad</string></dict></array>
     <key>UIFileSharingEnabled</key><true/>
+    <!-- Helix's Play Together (ios_play.mm): "game", Rayman streams over Helix's channels itself (the host runs the
+         game; a guest needs Rayman installed, and Helix opens it to join, as a viewer). -->
+    <key>HelixPlayTogether</key>
+    <dict><key>mode</key><string>game</string><key>players</key><integer>4</integer></dict>
     <key>LSSupportsOpeningDocumentsInPlace</key><true/>
 </dict>
 </plist>
