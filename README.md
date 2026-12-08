@@ -9,7 +9,7 @@ settings, the controller support, and a native **Metal 4** GPU backend for the S
 available). No Vulkan or MoltenVK.
 
 **[Download the latest release](https://github.com/E5N97/Rayman-legends-iOS/releases/latest)**
-(`RaymanLegendsIOS-NGF.ipa`, version 1.0). The IPA contains **no game files**: you add your own copy of the game.
+(`RaymanLegendsIOS-NGF.ipa`, version 1.0.1). The IPA contains **no game files**: you add your own copy of the game.
 
 Fan project, not affiliated with or endorsed by Ubisoft or Microsoft.
 
