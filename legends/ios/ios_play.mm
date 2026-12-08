@@ -1695,6 +1695,9 @@ void on_ended(HelixPlayEndReason reason, void *) {
     dispatch_async(dispatch_get_main_queue(), ^{
         if ((was_guest || g_viewer_up.load()) && g_game_running.load())
             viewer_close();  // rl_play_run_viewer closes its own
+        // A guest whose host ended the session or dropped: Helix shows that itself (from v19), so not twice.
+        if (was_guest && (reason == HelixPlayEndedHostLeft || reason == HelixPlayEndedLostConnection))
+            return;
         banner(text);
     });
 }
