@@ -43,8 +43,7 @@ set_source_files_properties("${RL_IOS_DIR}/third_party/miniz/miniz.c" PROPERTIES
 target_link_libraries(rayman_legends PRIVATE
     "-framework UIKit" "-framework Foundation" "-framework GameController"
     "-framework Metal" "-framework QuartzCore" "-framework AVFoundation"
-    "-framework CoreHaptics" "-framework UniformTypeIdentifiers" "-framework VideoToolbox"
-    "-framework CoreMedia" "-framework CoreVideo" "-framework AudioToolbox")
+    "-framework CoreHaptics" "-framework UniformTypeIdentifiers")
 
 # The app's dynamic libraries go in Frameworks/: the runtime (linked, found by
 # the @rpath above) and the Xenos GPU plugin (loaded at run time from

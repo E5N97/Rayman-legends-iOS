@@ -11,7 +11,6 @@
 // replaces it when Play is pressed.
 #include "ios_game.h"
 #include "ios_launcher.h"
-#include "ios_play.h"
 #include "ios_overlay.h"
 
 #import <GameController/GameController.h>
@@ -1037,13 +1036,6 @@ std::string rl_ios_run_launcher(const std::string &documents, const std::string 
                 r = CFRunLoopRunInMode((CFStringRef)UITrackingRunLoopMode, 0.000002, true);
             while (r == kCFRunLoopRunHandledSource);
             [NSThread sleepForTimeInterval:1.0 / 120.0];
-            // Joining someone's Play Together (Helix opened the app to join, or its bar): their game, not this one.
-            if (rl_play_guest_waiting()) {
-                window.hidden = YES;
-                rl_play_run_viewer();
-                [window makeKeyAndVisible];
-                continue;
-            }
             if (!controller.presentedViewController)
                 pads.poll(model);
             if (model.dirty())

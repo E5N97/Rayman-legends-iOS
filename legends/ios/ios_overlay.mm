@@ -96,8 +96,7 @@ std::condition_variable g_frames_resume;
 // app's GPU work there: VK_ERROR_DEVICE_LOST, "Insufficient Permission").
 bool g_paused_panel = false;
 bool g_paused_background = false;
-bool g_paused_play = false;  // watching another player's game (Play Together, ios_play.mm)
-bool paused() { return g_paused_panel || g_paused_background || g_paused_play; }
+bool paused() { return g_paused_panel || g_paused_background; }
 uint64_t g_window_start = 0;    // mach time the current one-second window began
 uint64_t g_last_frame = 0;
 uint32_t g_window_frames = 0;
@@ -1266,6 +1265,5 @@ void rl_ios_overlay_start(void) {
                 }];
 }
 
-void rl_ios_overlay_hold(bool hold) { set_paused(&g_paused_play, hold); }
 
 void rl_bubble_attach(void *uiwindow) { [[RLBubble shared] attach:(__bridge UIWindow *)uiwindow]; }

@@ -13,6 +13,13 @@ available). No Vulkan or MoltenVK.
 
 Fan project, not affiliated with or endorsed by Ubisoft or Microsoft.
 
+## Since 1.0.1
+
+- **Play Together now uses Helix's stream mode.** Helix itself streams the host's picture and sound, and guests
+  watch in Helix without needing Rayman installed. Each guest's controller comes back as "Helix Player N" and always
+  plays as player N, whatever controllers the host has. Rayman's own streaming code is gone. This needs a Helix
+  with Play Together API 3.
+
 ## New in 1.0
 
 - **Play Together: co-op with up to four players** through [Helix](https://github.com/E5N97/helix), nearby or
@@ -44,8 +51,8 @@ Fan project, not affiliated with or endorsed by Ubisoft or Microsoft.
   screen shows a Backbone One, or a DualSense when one is connected.
 - **Liquid Glass launcher** with your box art: Play, import the game from a folder, a ZIP or the disc image
   (checked before it is used), export and import saves.
-- **Play Together** (with Helix): up to four players, nearby or over Tailscale, the host's game streamed to the
-  others.
+- **Play Together** (with Helix): up to four players, nearby or over Tailscale. Helix streams the host's game to
+  the others, who don't need Rayman.
 - **Touch controls** when no controller or keyboard is connected.
 - **Keyboard**: WASD or the arrows move, Space/K jump (✕), L/Backspace (○), J attack (□), I (△), E/U run (R2),
   Q (L2), Return pause or join, Tab back.
@@ -120,8 +127,9 @@ cover (also made into the app icon). The pause menu Help screen's controllers ar
 line drawing `art/dualsense_glyph_source.jpg`)
 over the game's own atlas, and `tools/x360tex.py` encodes them.
 
-`docs/metal-backend.md` describes the Metal backend. Play Together is in `legends/ios/ios_play.mm` (the stream),
-`legends/ios/ios_touch.mm` (the touch controls) and `legends/src/play_input.h` (guests as players 2 to 4);
+`docs/metal-backend.md` describes the Metal backend. Play Together is in `legends/ios/ios_play.mm` (Helix's stream
+mode; Helix does the streaming), `legends/ios/ios_touch.mm` (the touch controls) and `legends/src/play_input.h`
+(Helix's guest controllers seated as players 2 to 4);
 `legends/ios/HelixPlayTogether.h` is Helix's API, looked up at run time, so the app runs the same without Helix.
 
 ## Credits

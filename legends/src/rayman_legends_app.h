@@ -214,10 +214,6 @@ class RaymanLegendsApp : public rex::ReXApp {
   // Development: scripted key presses (RL_INPUT_SCRIPT), once the game runs.
   void OnPostSetup() override {
     RlStartInputScript();
-#if REX_PLATFORM_IOS
-    // Play Together: the game's picture and sound for guests that join.
-    rl_play_host_attach();
-#endif
   }
 
   // Override virtual hooks for customization:
